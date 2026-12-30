@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مدير النشاطات</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+<link href="style.css" rel="stylesheet">
+</head>
+<body>
+<main>
+  <h1 class="noprint">مدير النشاطات</h1>
+  <form id="login" class="card">
+    <input id="email" type="email" placeholder="البريد الإلكتروني" required>
+    <input id="pass" type="password" placeholder="الرمز السري" required>
+    <button class="big">دخول</button>
+  </form>
+  <div id="panel" hidden>
+    <div class="noprint">
+    <button class="ghost" id="refresh">تحديث</button>
+    <button class="ghost" id="out">خروج</button>
+    <button class="green" id="pdf">تحميل PDF</button>
+    <select id="week"></select>
+    </div>
+    <h2 id="title"></h2>
+    <div id="list"></div>
+  </div>
+  <div id="msg" class="msg" hidden></div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+let rows=[];
+const show=t=>{$('msg').hidden=!t;$('msg').textContent=t||''};
+const el=(tag,text)=>{const x=document.createElement(tag);x.textContent=text??'';return x};
+
+async function load(){
+  show();
+  const {data:ok}=await db.rpc('is_director');
+  if(!ok){await db.auth.signOut();return show('هذا الحساب ليس حساب المدير.')}
+  $('login').hidden=true;$('panel').hidden=false;
+  const {data,error}=await db.from('bookings').select('*').eq('status','approved').order('play_date').order('hour');
+  if(error) return show('تعذر تحميل الحجوزات.');
+  const {data:info}=await db.rpc('week_info');
+  rows=data;
+  const chosen=$('week').value||info.week_start;
+  const weeks=[...new Set([info.week_start,...data.map(r=>r.week_start)])].sort().reverse();
+  $('week').replaceChildren(...weeks.map(w=>{const o=el('option','أسبوع '+w);o.value=w;return o}));
+  $('week').value=weeks.includes(chosen)?chosen:info.week_start;
+  render();
+}
+function render(){
+  const week=$('week').value, list=rows.filter(r=>r.week_start===week);
+  $('title').textContent=`برنامج حجوزات ملعب كرة القدم — أسبوع ${week}`;
+  $('list').textContent='';
+  if(!list.length) $('list').append(el('p','لا توجد حجوزات.'));
+  list.forEach(r=>{
+    const c=el('div');c.className='card';
+    const ol=el('ol');r.players.forEach(p=>ol.append(el('li',p)));
+    const day=new Date(r.play_date+'T00:00:00Z').toLocaleDateString('ar-DZ',{weekday:'long',timeZone:'UTC'});
+    const b=el('button','إلغاء الحجز');b.className='red noprint';
+    b.onclick=async()=>{
+      if(!confirm('إلغاء هذا الحجز؟'))return;
+      const {error}=await db.from('bookings').update({status:'rejected'}).eq('id',r.id);
+      if(error) return show('لم يتم الإلغاء.');
+      load()};
+    c.append(el('h2',`${day} ${r.play_date} — ${r.hour}:00 إلى ${r.hour+1}:00`),
+      el('p',`صاحب الحجز: ${r.first_name} ${r.last_name} — بطاقة ${r.card_no}`),el('p',`الهاتف: ${r.phone}`),ol,b);
+    $('list').append(c);
+  });
+}
+$('week').onchange=render;
+$('pdf').onclick=()=>window.print();
+$('login').onsubmit=async e=>{e.preventDefault();show();
+  const {error}=await db.auth.signInWithPassword({email:$('email').value,password:$('pass').value});
+  if(error) return show('البريد أو الرمز غير صحيح.'); load()};
+$('refresh').onclick=load;
+$('out').onclick=async()=>{await db.auth.signOut();location.reload()};
+db.auth.getSession().then(({data})=>{if(data.session)load()});
+</script>
+</body>
+</html>
