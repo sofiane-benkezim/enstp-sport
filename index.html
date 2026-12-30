@@ -68,7 +68,7 @@ function playerInput(){
 
 async function load(){
   const {data,error}=await db.rpc('week_info');
-  if(error){$('days').textContent='تعذر الاتصال بقاعدة البيانات، حاول لاحقاً.';$('send').disabled=true;return}
+  if(error){$('days').textContent='تعذر الاتصال بقاعدة البيانات: '+(SUPABASE_URL.includes('YOUR-PROJECT')?'لم تضع رابط المشروع ومفتاحه في config.js':error.message);$('send').disabled=true;return}
   info=data; sel=null; $('send').disabled=false;
   $('weekLabel').textContent=`أسبوع ${info.week_start} — لا يمكن الحجز للأسابيع القادمة`;
   $('rule').textContent=`من ${info.min} إلى ${info.max} لاعباً، واكتب نفسك إن كنت ستلعب. لا يلعب أي لاعب مباراتين في الأسبوع.`;
