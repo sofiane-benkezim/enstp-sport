@@ -5,7 +5,7 @@
 <title>حجز ملعب كرة القدم</title>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet">
 <link href="style.css" rel="stylesheet">
-<style>.admin-link{display:block;margin-top:12px;padding:12px;border-radius:14px;background:#e6ecfa;color:#1f4fd1;text-align:center;font-weight:700;text-decoration:none}</style>
+<style>.admin-link{display:block;margin-top:12px;padding:12px;border-radius:14px;background:#e6ecfa;color:#1f4fd1;text-align:center;font-weight:700;text-decoration:none}.player{display:grid;grid-template-columns:3fr 2fr;gap:8px}</style>
 </head>
 <body>
 <main>
@@ -63,11 +63,16 @@ const pad=h=>String(h).padStart(2,'0')+':00';
 function show(text,ok){const m=$('msg');m.hidden=!text;m.textContent=text||'';m.className='msg'+(ok?' ok':'')}
 
 function playerInput(){
-  const i=document.createElement('input');
-  i.placeholder=`اسم ولقب اللاعب ${$('players').children.length+1}`;
-  i.oninput=()=>i.classList.remove('bad');
-  $('players').append(i);
+  const row=document.createElement('div');row.className='player';
+  const name=document.createElement('input');
+  name.placeholder=`اسم ولقب اللاعب ${$('players').children.length+1}`;
+  const card=document.createElement('input');
+  card.placeholder='رقم بطاقته';card.inputMode='numeric';
+  row.append(name,card);
+  row.oninput=()=>row.querySelectorAll('input').forEach(x=>x.classList.remove('bad'));
+  $('players').append(row);
 }
+const cardKey=c=>c.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).toUpperCase().replace(/[\s./_-]/g,'');
 
 async function load(){
   const {data,error}=await db.rpc('week_info');
@@ -104,11 +109,11 @@ $('add').onclick=()=>{if($('players').children.length<info.max)playerInput()};
 $('form').onsubmit=async e=>{
   e.preventDefault();
   if(!sel) return show('اختر الموعد أولاً.');
-  const inputs=[...$('players').children];
-  inputs.forEach(i=>i.classList.remove('bad'));
+  const rows=[...$('players').children].map(r=>[...r.children]);
+  rows.flat().forEach(x=>x.classList.remove('bad'));
   $('send').disabled=true;
   const {data,error}=await db.rpc('book_pitch',{p_first:$('first').value,p_last:$('last').value,p_card:$('cardNo').value,
-    p_date:sel.date,p_hour:sel.hour,p_players:inputs.map(i=>i.value),p_phone:$('phone').value});
+    p_date:sel.date,p_hour:sel.hour,p_players:rows.map(r=>r[0].value),p_cards:rows.map(r=>r[1].value),p_phone:$('phone').value});
   $('send').disabled=false;
   if(error) return show('حدث خطأ، حاول مرة أخرى.');
   if(data.ok){
@@ -116,13 +121,15 @@ $('form').onsubmit=async e=>{
     await load();
     return show('تم تأكيد حجزك ✅',true);
   }
-  const bad=data.players||[];
-  inputs.filter(i=>bad.includes(i.value.trim())).forEach(i=>i.classList.add('bad'));
+  const cards=data.cards||[];
+  const hit=rows.filter(r=>cards.includes(cardKey(r[1].value)));
+  hit.flat().forEach(x=>x.classList.add('bad'));
+  const bad=hit.map(r=>`${r[0].value.trim()} (${r[1].value.trim()})`);
   const text={
     info:'تأكد من الاسم واللقب ورقم البطاقة.',
     count:`عدد اللاعبين يجب أن يكون بين ${info.min} و${info.max}.`,
-    fullname:'اكتب الاسم واللقب لكل لاعب.',
-    duplicate:`كتبت هذا اللاعب أكثر من مرة: ${bad.join('، ')}`,
+    incomplete:'اكتب لكل لاعب اسمه ولقبه ورقم بطاقته.',
+    duplicate:`كتبت رقم البطاقة نفسه أكثر من مرة: ${bad.join('، ')}`,
     taken_players:`لا يمكن لهؤلاء اللعب لأنهم مسجلون في مباراة أخرى هذا الأسبوع:\n${bad.join('، ')}\nعوّضهم بلاعبين آخرين.`,
     phone:'رقم الهاتف غير صحيح.',
     card:'لديك حجز هذا الأسبوع بهذه البطاقة.',
