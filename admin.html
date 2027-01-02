@@ -25,10 +25,12 @@
     <div id="list"></div>
   </div>
   <div id="msg" class="msg" hidden></div>
+  <p class="noprint"><a href="index.html">← الرجوع إلى صفحة الحجز</a></p>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js"></script>
 <script>
+const SUPABASE_URL="https://fynbdujbtbqsoahhsylo.supabase.co";
+const SUPABASE_KEY="sb_publishable_t1yPBiRKFGvdgQKYfZvL8w_LbloOd2f"; // المفتاح العام فقط
 const $=id=>document.getElementById(id);
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 let rows=[];
